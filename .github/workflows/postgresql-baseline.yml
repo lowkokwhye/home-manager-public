@@ -1,0 +1,79 @@
+name: PostgreSQL baseline validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  schema:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: homemanager
+          POSTGRES_PASSWORD: integration-only
+          POSTGRES_DB: homemanager_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U homemanager -d homemanager_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: homemanager
+      PGPASSWORD: integration-only
+      PGDATABASE: homemanager_test
+      PGTZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply baseline
+        run: psql -v ON_ERROR_STOP=1 -f migrations/postgresql/001_baseline.sql
+      - name: Verify schema and constraints
+        run: psql -v ON_ERROR_STOP=1 -f migrations/postgresql/test-baseline.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify the migration runner and HTTP staging flows
+        env:
+          DATABASE_URL: postgresql://homemanager:integration-only@127.0.0.1:5432/homemanager_test
+          HM_TEST_POSTGRES_URL: postgresql://homemanager:integration-only@127.0.0.1:5432/homemanager_test
+        run: |
+          node server/migrate-postgres.js
+          node --test tests/postgres-http.test.js
+      - name: Validate portable PostgreSQL restore
+        env:
+          HM_TEST_POSTGRES_URL: postgresql://homemanager:integration-only@127.0.0.1:5432/homemanager_test
+          HM_TEST_POSTGRES_RESTORE_URL: postgresql://homemanager:integration-only@127.0.0.1:5432/homemanager_restore
+        run: |
+          createdb homemanager_restore
+          DATABASE_URL="$HM_TEST_POSTGRES_RESTORE_URL" node server/migrate-postgres.js
+          node --test tests/portable-snapshot.test.js
+
+  docker-staging:
+    runs-on: ubuntu-24.04
+    env:
+      STAGING_DB_PASSWORD: integrationonly
+      STAGING_SETUP_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and boot the isolated Compose stack
+        run: docker compose -p hm-staging-ci up -d --build
+      - name: Verify setup and persist data across app recreation
+        run: |
+          node scripts/docker-staging-smoke.js setup
+          docker compose -p hm-staging-ci up -d --force-recreate app
+          node scripts/docker-staging-smoke.js verify
+      - name: Docker logs
+        if: failure()
+        run: docker compose -p hm-staging-ci logs --no-color
+      - name: Remove isolated CI resources
+        if: always()
+        run: docker compose -p hm-staging-ci down -v

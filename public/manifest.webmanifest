@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Home Manager",
+  "short_name": "Home Manager",
+  "description": "A private household management app",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#edf3fc",
+  "theme_color": "#183a68",
+  "icons": [
+    {
+      "src": "/icons/home-manager.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

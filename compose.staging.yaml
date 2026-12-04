@@ -1,0 +1,40 @@
+# Compatibility filename for existing PostgreSQL stacks. Same settings and volumes as compose.yaml.
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: homemanager
+      POSTGRES_USER: homemanager
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Configure STAGING_DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U homemanager -d homemanager"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  app:
+    build: .
+    image: home-manager:1.55.0
+    pull_policy: build
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-ec", "node server/migrate-postgres.js && exec node server/index.js"]
+    environment:
+      DATABASE_URL: postgresql://homemanager:${STAGING_DB_PASSWORD:?Configure STAGING_DB_PASSWORD}@postgres:5432/homemanager
+      APP_PUBLIC_URL: ${STAGING_PUBLIC_URL:-}
+      SETUP_TOKEN: ${STAGING_SETUP_TOKEN:?Configure STAGING_SETUP_TOKEN}
+      ANNOUNCEMENT_UPLOAD_DIR: /app/uploads/announcements
+      HOWTO_UPLOAD_DIR: /app/uploads/howtos
+    ports:
+      - "${STAGING_BIND_IP:-127.0.0.1}:${STAGING_PORT:-3081}:3080"
+    volumes:
+      - announcement_uploads:/app/uploads/announcements
+      - howto_uploads:/app/uploads/howtos
+volumes:
+  postgres_data:
+  announcement_uploads:
+  howto_uploads:

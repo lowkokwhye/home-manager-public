@@ -1,0 +1,5 @@
+// App shell only: never cache API responses, login state, or personal records.
+const CACHE='home-manager-shell-v1';
+self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(['/icons/home-manager.svg','/manifest.webmanifest'])));self.skipWaiting()});
+self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))));self.clients.claim()});
+self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(event.request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/')||event.request.mode==='navigate')return;if(url.pathname==='/icons/home-manager.svg'||url.pathname==='/manifest.webmanifest'){event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request)))}});

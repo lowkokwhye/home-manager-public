@@ -1,0 +1,40 @@
+name: Validate Home Manager
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Check runtime dependencies and startup
+        run: |
+          test ! -d node_modules/mysql2
+          if env -u DATABASE_URL node server/index.js; then
+            echo "Server must not start without PostgreSQL configuration"
+            exit 1
+          fi
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Verify PWA production assets
+        run: |
+          test -s dist/manifest.webmanifest
+          test -s dist/icons/home-manager.svg
+          test -s dist/sw.js
+      - name: Compare Docker settings and volumes across Compose paths
+        env:
+          STAGING_DB_PASSWORD: integrationonly
+          STAGING_SETUP_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        run: |
+          docker compose -f compose.yaml config --format json > /tmp/default-compose.json
+          docker compose -f compose.staging.yaml config --format json > /tmp/staging-compose.json
+          diff -u /tmp/default-compose.json /tmp/staging-compose.json
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const c=JSON.parse(readFileSync("/tmp/default-compose.json")); if (Object.keys(c.services).sort().join(",")!=="app,postgres" || c.services.app.volumes.length!==2 || c.services.app.volumes.some(v=>v.type!=="volume") || c.services.postgres.volumes.some(v=>v.type!=="volume")) process.exit(1);'
