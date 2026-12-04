@@ -1,8 +1,8 @@
 # Home Manager v1.55.0
 
-Home Manager is a private household app for shopping lists, calendars, announcements, contacts, and How-To Guides. It uses PostgreSQL, with Docker-managed volumes for attachments on Docker or Portainer and private Blob storage on Vercel.
+Home Manager brings your household’s shopping lists, shared calendars, announcements, important contacts, and how-to guides into one private app. Run your own copy on **Vercel** or self-host it with **Docker or Portainer**. Both options use PostgreSQL.
 
-This is the maintainer-published source repository. It’s available under the MIT License; this repository does not accept outside pull requests or issues.
+The source code is available under the MIT License. This repository is maintained by the author and does not accept outside pull requests or issues.
 
 ## Support Home Manager
 
