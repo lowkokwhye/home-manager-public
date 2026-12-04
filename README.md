@@ -12,6 +12,15 @@ If Home Manager is useful to you, you can [buy me a coffee on Ko-fi](https://ko-
 
 [Open the public Home Manager demo](https://home-manager-demo.vercel.app/). No signup or access code is needed. Each visitor gets a separate household with sample data for 10 minutes; changes are discarded when the session ends. Please don’t enter real personal information. Uploads and external calendar subscriptions are disabled in the demo.
 
+## Security
+
+- **Passwords are hashed, not encrypted.** Home Manager stores a salted Argon2id hash in PostgreSQL, not the original password. The app verifies what you type against the hash. An administrator can reset a password but cannot retrieve it. If the database is stolen, weak passwords can still be guessed offline, so use a strong, unique password.
+- **Free text stays text.** Announcement text, comments, and shopping notes are displayed as plain text, not interpreted as HTML or JavaScript. Database queries pass user input as separate parameters, so typed text is not executed as SQL. These protections apply to text entered by household members and administrators alike.
+- **Oversized input is rejected.** The server caps JSON request bodies at 16 KB and checks individual field lengths. For example, announcement comments are limited to 1,000 characters and shopping notes to 500. These limits help prevent oversized requests from consuming excessive resources; they are not a blanket guarantee against buffer overflows in underlying libraries.
+- **Write rate limits apply per account.** There are two separate limits: 20 requests to add, edit, or delete announcement comments per 60 seconds, and 60 shopping-list write requests per 60 seconds. PostgreSQL shares these limits across app instances. Reading does not count, and requests over the limit receive HTTP 429. Sign-in is throttled separately per app process; for an internet-facing or multi-instance deployment, add rate limiting at your reverse proxy or hosting provider.
+
+For HTTPS, session cookies, and deployment recommendations, see [Security hardening](docs/security-hardening.md).
+
 ## Deployment options
 
 | Deployment | Database | Announcement and How-To Guide files |
